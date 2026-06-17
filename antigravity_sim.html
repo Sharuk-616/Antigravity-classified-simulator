@@ -1,0 +1,1277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GRAVITOMAGNETIC FIELD SIMULATOR</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap');
+
+  :root {
+    --bg: #050810;
+    --panel: #080d1a;
+    --border: #0f2040;
+    --accent: #00c8ff;
+    --accent2: #ff6b35;
+    --accent3: #39ff14;
+    --warn: #ff3b3b;
+    --dim: #1a2a40;
+    --text: #b0cce0;
+    --text-bright: #e8f4ff;
+    --glow: 0 0 12px #00c8ff44, 0 0 30px #00c8ff22;
+    --glow-green: 0 0 12px #39ff1444;
+    --glow-orange: 0 0 12px #ff6b3544;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Scanline overlay */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,200,255,0.015) 2px, rgba(0,200,255,0.015) 4px);
+    pointer-events: none; z-index: 1000;
+  }
+
+  header {
+    border-bottom: 1px solid var(--border);
+    padding: 16px 24px;
+    display: flex; align-items: center; justify-content: space-between;
+    background: linear-gradient(90deg, var(--panel), #050e1a);
+  }
+
+  header h1 {
+    font-family: 'Orbitron', monospace;
+    font-size: 13px; font-weight: 900;
+    letter-spacing: 4px;
+    color: var(--accent);
+    text-shadow: var(--glow);
+  }
+
+  header .version {
+    font-size: 10px; color: #3a5a7a; letter-spacing: 2px;
+  }
+
+  .status-bar {
+    display: flex; gap: 20px; align-items: center;
+  }
+
+  .status-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent3);
+    box-shadow: var(--glow-green);
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  .layout {
+    display: grid;
+    grid-template-columns: 300px 1fr 280px;
+    height: calc(100vh - 53px);
+  }
+
+  /* LEFT PANEL — CONTROLS */
+  .controls {
+    border-right: 1px solid var(--border);
+    background: var(--panel);
+    overflow-y: auto;
+    padding: 16px;
+  }
+
+  .section-label {
+    font-family: 'Orbitron', monospace;
+    font-size: 9px; font-weight: 700;
+    letter-spacing: 3px; color: var(--accent);
+    border-bottom: 1px solid var(--dim);
+    padding-bottom: 6px; margin-bottom: 12px;
+    margin-top: 18px;
+    text-shadow: var(--glow);
+  }
+
+  .section-label:first-child { margin-top: 0; }
+
+  .param {
+    margin-bottom: 14px;
+  }
+
+  .param-header {
+    display: flex; justify-content: space-between; align-items: baseline;
+    margin-bottom: 5px;
+  }
+
+  .param-name {
+    font-size: 10px; color: var(--text); letter-spacing: 1px;
+  }
+
+  .param-value {
+    font-size: 11px; color: var(--accent3);
+    font-family: 'Space Mono', monospace;
+    font-weight: 700;
+    min-width: 100px; text-align: right;
+    text-shadow: var(--glow-green);
+  }
+
+  .param-unit {
+    font-size: 9px; color: #3a5a6a; margin-left: 4px;
+  }
+
+  input[type=range] {
+    -webkit-appearance: none;
+    width: 100%; height: 3px;
+    background: linear-gradient(90deg, var(--accent) var(--pct, 30%), var(--dim) var(--pct, 30%));
+    border-radius: 2px; outline: none; cursor: pointer;
+  }
+
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+    cursor: pointer;
+  }
+
+  input[type=range]::-moz-range-thumb {
+    width: 12px; height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 8px var(--accent);
+    cursor: pointer; border: none;
+  }
+
+  .material-selector {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+    margin-bottom: 14px;
+  }
+
+  .mat-btn {
+    padding: 7px 6px;
+    background: var(--dim);
+    border: 1px solid #1a3050;
+    color: #4a7090; font-family: 'Share Tech Mono', monospace;
+    font-size: 10px; letter-spacing: 1px;
+    cursor: pointer; border-radius: 2px;
+    transition: all 0.2s; text-align: center;
+  }
+
+  .mat-btn.active {
+    background: #0a1828;
+    border-color: var(--accent);
+    color: var(--accent);
+    box-shadow: var(--glow);
+  }
+
+  .mode-selector {
+    display: flex; gap: 6px; margin-bottom: 14px;
+  }
+
+  .mode-btn {
+    flex: 1; padding: 8px 4px;
+    background: var(--dim);
+    border: 1px solid #1a3050;
+    color: #4a7090; font-family: 'Share Tech Mono', monospace;
+    font-size: 9px; letter-spacing: 1px;
+    cursor: pointer; border-radius: 2px;
+    transition: all 0.2s; text-align: center;
+  }
+
+  .mode-btn.active {
+    background: #0a1828;
+    border-color: var(--accent2);
+    color: var(--accent2);
+    box-shadow: var(--glow-orange);
+  }
+
+  /* CENTER — CANVAS */
+  .canvas-area {
+    position: relative;
+    background: radial-gradient(ellipse at 50% 60%, #040c1a 0%, #020508 100%);
+    display: flex; flex-direction: column;
+  }
+
+  .canvas-toolbar {
+    display: flex; align-items: center; gap: 16px;
+    padding: 8px 16px;
+    border-bottom: 1px solid var(--border);
+    background: #060b14;
+  }
+
+  .toolbar-label {
+    font-size: 9px; letter-spacing: 2px; color: #2a4a6a;
+  }
+
+  .view-btn {
+    padding: 4px 10px;
+    background: transparent;
+    border: 1px solid #1a3050;
+    color: #3a6080; font-family: 'Share Tech Mono', monospace;
+    font-size: 9px; cursor: pointer; border-radius: 2px;
+    transition: all 0.2s;
+  }
+
+  .view-btn.active, .view-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  canvas {
+    flex: 1;
+    width: 100% !important;
+  }
+
+  .canvas-overlay {
+    position: absolute; bottom: 12px; left: 16px;
+    font-size: 9px; color: #2a4a5a; letter-spacing: 1px;
+    pointer-events: none;
+  }
+
+  /* RIGHT PANEL — READOUTS */
+  .readouts {
+    border-left: 1px solid var(--border);
+    background: var(--panel);
+    overflow-y: auto;
+    padding: 16px;
+  }
+
+  .metric {
+    margin-bottom: 14px;
+    padding: 10px;
+    background: #050c18;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .metric::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: 0.5;
+  }
+
+  .metric-label {
+    font-size: 8px; letter-spacing: 2px; color: #3a6080;
+    margin-bottom: 4px; text-transform: uppercase;
+  }
+
+  .metric-val {
+    font-family: 'Space Mono', monospace;
+    font-size: 13px; font-weight: 700;
+    color: var(--accent3);
+    text-shadow: var(--glow-green);
+    word-break: break-all;
+  }
+
+  .metric-val.warn { color: var(--warn); text-shadow: 0 0 12px #ff3b3b44; }
+  .metric-val.hot { color: var(--accent2); text-shadow: var(--glow-orange); }
+  .metric-val.cool { color: var(--accent); text-shadow: var(--glow); }
+
+  .bar-container {
+    margin-top: 6px;
+    height: 3px; background: var(--dim); border-radius: 2px; overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%; border-radius: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--accent3));
+    transition: width 0.3s;
+    box-shadow: 0 0 6px var(--accent);
+  }
+
+  .bar-fill.danger {
+    background: linear-gradient(90deg, var(--accent2), var(--warn));
+    box-shadow: 0 0 6px var(--warn);
+  }
+
+  .equation-box {
+    margin-bottom: 12px;
+    padding: 10px;
+    background: #030810;
+    border: 1px solid #0a1828;
+    border-left: 2px solid var(--accent2);
+    border-radius: 2px;
+  }
+
+  .eq-label { font-size: 8px; color: #2a4060; letter-spacing: 2px; margin-bottom: 5px; }
+
+  .eq-text {
+    font-family: 'Space Mono', monospace;
+    font-size: 10px; color: #7090a0; line-height: 1.6;
+  }
+
+  .eq-text span { color: var(--accent2); }
+
+  .verdict-box {
+    padding: 12px;
+    background: #030810;
+    border: 1px solid var(--border);
+    border-radius: 2px;
+    margin-top: 8px;
+  }
+
+  .verdict-label {
+    font-family: 'Orbitron', monospace;
+    font-size: 8px; letter-spacing: 3px; color: var(--accent2);
+    margin-bottom: 8px;
+  }
+
+  .verdict-text {
+    font-size: 10px; color: var(--text); line-height: 1.7;
+  }
+
+  .threshold-marker {
+    display: flex; align-items: center; gap: 8px;
+    margin-top: 8px; padding-top: 8px;
+    border-top: 1px solid var(--border);
+  }
+
+  .th-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
+  .th-text { font-size: 9px; color: #3a5a7a; }
+
+  /* Animate grid lines on canvas */
+  @keyframes gridPulse { 0%,100%{opacity:0.15} 50%{opacity:0.3} }
+
+  .reset-btn {
+    width: 100%; padding: 9px;
+    background: transparent;
+    border: 1px solid #1a3050;
+    color: #3a6080; font-family: 'Orbitron', monospace;
+    font-size: 9px; letter-spacing: 3px;
+    cursor: pointer; border-radius: 2px;
+    transition: all 0.2s; margin-top: 12px;
+  }
+
+  .reset-btn:hover {
+    border-color: var(--accent2);
+    color: var(--accent2);
+    box-shadow: var(--glow-orange);
+  }
+
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--dim); border-radius: 2px; }
+
+  .info-tag {
+    display: inline-block;
+    font-size: 8px; color: #2a4a6a;
+    letter-spacing: 1px; margin-top: 2px;
+  }
+
+  .pulse-ring {
+    position: absolute;
+    border-radius: 50%;
+    border: 1px solid var(--accent);
+    animation: ringPulse 2s infinite;
+    pointer-events: none;
+  }
+
+  @keyframes ringPulse {
+    0% { transform: scale(0.8); opacity: 0.8; }
+    100% { transform: scale(2); opacity: 0; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>GRAVITOMAGNETIC FIELD SIMULATOR</h1>
+    <div class="version">BASED ON LI-TORR 1993 · TAJMAR 2006 · POAMS 2021 · GEM FRAMEWORK</div>
+  </div>
+  <div class="status-bar">
+    <div class="status-dot"></div>
+    <span style="font-size:9px;letter-spacing:2px;color:#2a5a7a">SIM ACTIVE</span>
+  </div>
+</header>
+
+<div class="layout">
+
+  <!-- LEFT: CONTROLS -->
+  <div class="controls">
+
+    <div class="section-label">MATERIAL</div>
+    <div class="material-selector">
+      <button class="mat-btn active" onclick="setMaterial('REBCO')">REBCO<br><span style="font-size:8px;color:#3a6080">Type II · 93K</span></button>
+      <button class="mat-btn" onclick="setMaterial('YBCO')">YBCO<br><span style="font-size:8px;color:#3a6080">Type II · 92K</span></button>
+      <button class="mat-btn" onclick="setMaterial('Nb')">Niobium<br><span style="font-size:8px;color:#3a6080">Type I · 9.2K</span></button>
+      <button class="mat-btn" onclick="setMaterial('Pb')">Lead<br><span style="font-size:8px;color:#3a6080">Type I · 7.2K</span></button>
+    </div>
+
+    <div class="section-label">OPERATION MODE</div>
+    <div class="mode-selector">
+      <button class="mode-btn active" onclick="setMode('static')">STATIC<br>DC Field</button>
+      <button class="mode-btn" onclick="setMode('rotating')">ROTATING<br>RF Drive</button>
+      <button class="mode-btn" onclick="setMode('pulsed')">PULSED<br>Discharge</button>
+    </div>
+
+    <div class="section-label">SUPERCONDUCTOR PARAMETERS</div>
+
+    <div class="param">
+      <div class="param-header">
+        <span class="param-name">Ring Radius</span>
+        <span class="param-value" id="val-radius">0.15<span class="param-unit">m</span></span>
+      </div>
+      <input type="range" id="sl-radius" min="0.05" max="0.50" step="0.01" value="0.15" oninput="updateSim()">
+      <span class="info-tag">Larger → stronger B_g field</span>
+    </div>
+
+    <div class="param">
+      <div class="param-header">
+        <span class="param-name">Critical Current Density (Jc)</span>
+        <span class="param-value" id="val-jc">15000<span class="param-unit">A/cm²</span></span>
+      </div>
+      <input type="range" id="sl-jc" min="1000" max="100000" step="1000" value="15000" oninput="updateSim()">
+      <span class="info-tag">REBCO can reach 100k A/cm²</span>
+    </div>
+
+    <div class="param">
+      <div class="param-header">
+        <span class="param-name">Operating Temperature</span>
+        <span class="param-value" id="val-temp">77<span class="param-unit">K</span></span>
+      </div>
+      <input type="range" id="sl-temp" min="4" max="95" step="1" value="77" oninput="updateSim()">
+      <span class="info-tag">4K (LHe) vs 77K (LN₂)</span>
+    </div>
+
+    <div class="param">
+      <div class="param-header">
+        <span class="param-name">Applied Magnetic Field (B₀)</span>
+        <span class="param-value" id="val-b0">1.0<span class="param-unit">T</span></span>
+      </div>
+      <input type="range" id="sl-b0" min="0.1" max="20" step="0.1" value="1.0" oninput="updateSim()">
+      <span class="info-tag">Driver for ion alignment</span>
+    </div>
+
+    <div class="section-label">DYNAMIC PARAMETERS</div>
+
+    <div class="param">
+      <div class="param-header">
+        <span class="param-name">Rotation / RF Frequency</span>
+        <span class="param-value" id="val-freq">5000<span class="param-unit">RPM</span></span>
+      </div>
+      <input type="range" id="sl-freq" min="100" max="50000" step="100" value="5000" oninput="updateSim()">
+      <span class="info-tag">Podkletnov used 5k–40k RPM</span>
+    </div>
+
+    <div class="param">
+      <div class="param-header">
+        <span class="param-name">Ion Coherence Factor (α)</span>
+        <span class="param-value" id="val-alpha">0.05<span class="param-unit">frac</span></span>
+      </div>
+      <input type="range" id="sl-alpha" min="0.001" max="1.0" step="0.001" value="0.05" oninput="updateSim()">
+      <span class="info-tag">Li-Torr: coherent lattice ions</span>
+    </div>
+
+    <div class="param">
+      <div class="param-header">
+        <span class="param-name">Discharge Voltage (Pulse Mode)</span>
+        <span class="param-value" id="val-volt">0<span class="param-unit">kV</span></span>
+      </div>
+      <input type="range" id="sl-volt" min="0" max="1000" step="10" value="0" oninput="updateSim()">
+      <span class="info-tag">Podkletnov: 700–800 kV</span>
+    </div>
+
+    <div class="param">
+      <div class="param-header">
+        <span class="param-name">Nuclear Spin Alignment (ζ)</span>
+        <span class="param-value" id="val-spin">0.02<span class="param-unit">frac</span></span>
+      </div>
+      <input type="range" id="sl-spin" min="0.0001" max="1.0" step="0.001" value="0.02" oninput="updateSim()">
+      <span class="info-tag">POAMS torsion contribution</span>
+    </div>
+
+    <button class="reset-btn" onclick="resetAll()">↺ RESET TO BASELINE</button>
+
+    <div class="section-label" style="margin-top:20px">DETECTION THRESHOLD</div>
+    <div style="font-size:9px;color:#3a5a7a;line-height:1.8;padding:8px;background:#030810;border:1px solid var(--border);border-radius:2px">
+      SQUID magnetometer: 10⁻¹⁵ T<br>
+      Accelerometer (Tajmar): 10⁻⁸ g<br>
+      Atom interferometer: 10⁻¹² g/√Hz<br>
+      Balance (Podkletnov): 0.01 g<br>
+    </div>
+
+  </div>
+
+  <!-- CENTER: CANVAS -->
+  <div class="canvas-area">
+    <div class="canvas-toolbar">
+      <span class="toolbar-label">VIEW:</span>
+      <button class="view-btn active" onclick="setView('field')">FIELD LINES</button>
+      <button class="view-btn" onclick="setView('force')">FORCE MAP</button>
+      <button class="view-btn" onclick="setView('section')">CROSS-SECTION</button>
+    </div>
+    <canvas id="simCanvas"></canvas>
+    <div class="canvas-overlay" id="canvas-overlay">
+      μ_g = 4πG/c² = 9.33×10⁻²⁷ m/kg · GEM FRAMEWORK ACTIVE
+    </div>
+  </div>
+
+  <!-- RIGHT: READOUTS -->
+  <div class="readouts">
+
+    <div class="section-label">CORE EQUATIONS</div>
+
+    <div class="equation-box">
+      <div class="eq-label">GRAVITOMAGNETIC FIELD</div>
+      <div class="eq-text">B_g = <span>μ_g</span> × (m_i/q_i) × J_mass<br>μ_g = 4πG/c² ≈ 9.33×10⁻²⁷</div>
+    </div>
+
+    <div class="equation-box">
+      <div class="eq-label">GRAVITOELECTRIC (PULSED)</div>
+      <div class="eq-text">E_g = <span>-∂A_g/∂t</span><br>Force: F = m(E_g + v×B_g)</div>
+    </div>
+
+    <div class="equation-box">
+      <div class="eq-label">POAMS TORSION CONTRIB.</div>
+      <div class="eq-text">F_dyn = <span>g·L₁L₂</span>/4πr²<br>where L = R×p (spin moments)</div>
+    </div>
+
+    <div class="section-label">COMPUTED OUTPUTS</div>
+
+    <div class="metric">
+      <div class="metric-label">MASS CURRENT DENSITY (J_mass)</div>
+      <div class="metric-val cool" id="out-jmass">—</div>
+      <div class="bar-container"><div class="bar-fill" id="bar-jmass" style="width:0%"></div></div>
+    </div>
+
+    <div class="metric">
+      <div class="metric-label">GRAVITOMAGNETIC FIELD (B_g)</div>
+      <div class="metric-val cool" id="out-bg">—</div>
+      <div class="bar-container"><div class="bar-fill" id="bar-bg" style="width:0%"></div></div>
+    </div>
+
+    <div class="metric">
+      <div class="metric-label">GRAVITOELECTRIC FIELD (E_g)</div>
+      <div class="metric-val hot" id="out-eg">—</div>
+      <div class="bar-container"><div class="bar-fill" id="bar-eg" style="width:0%"></div></div>
+    </div>
+
+    <div class="metric">
+      <div class="metric-label">TORSION CONTRIBUTION (F_dyn)</div>
+      <div class="metric-val" id="out-torsion">—</div>
+      <div class="bar-container"><div class="bar-fill" id="bar-torsion" style="width:0%"></div></div>
+    </div>
+
+    <div class="metric">
+      <div class="metric-label">EFFECTIVE WEIGHT REDUCTION</div>
+      <div class="metric-val" id="out-weightred">—</div>
+      <div class="bar-container"><div class="bar-fill danger" id="bar-wr" style="width:0%"></div></div>
+    </div>
+
+    <div class="metric">
+      <div class="metric-label">AMPLIFICATION vs. STD GR</div>
+      <div class="metric-val" id="out-amplif">—</div>
+    </div>
+
+    <div class="metric">
+      <div class="metric-label">NUCLEAR SPIN BOLTZMANN FACTOR</div>
+      <div class="metric-val" id="out-boltz">—</div>
+      <div class="bar-container"><div class="bar-fill" id="bar-boltz" style="width:0%"></div></div>
+    </div>
+
+    <div class="section-label">DETECTION STATUS</div>
+
+    <div class="verdict-box">
+      <div class="verdict-label">ANALYSIS</div>
+      <div class="verdict-text" id="verdict-text">Adjust parameters to begin simulation.</div>
+
+      <div class="threshold-marker">
+        <div class="th-dot" id="dot-squid" style="background:#1a3050"></div>
+        <div class="th-text">SQUID detectable (10⁻¹⁵ T)</div>
+      </div>
+      <div class="threshold-marker">
+        <div class="th-dot" id="dot-atom" style="background:#1a3050"></div>
+        <div class="th-text">Atom interferometer (10⁻¹² g)</div>
+      </div>
+      <div class="threshold-marker">
+        <div class="th-dot" id="dot-balance" style="background:#1a3050"></div>
+        <div class="th-text">Balance detectable (0.01%)</div>
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
+
+<script>
+// ─────────────────────────────────────────────
+// PHYSICS CONSTANTS
+// ─────────────────────────────────────────────
+const G = 6.674e-11;       // gravitational constant m³/kg/s²
+const c = 3e8;             // speed of light m/s
+const mu_g = 4 * Math.PI * G / (c * c);  // gravitomagnetic permeability ~9.33e-27 m/kg
+const mu_0 = 1.257e-6;    // electromagnetic permeability
+const k_B = 1.38e-23;     // Boltzmann constant
+const hbar = 1.055e-34;   // reduced Planck
+const e_charge = 1.6e-19; // electron charge
+
+// Ion mass-to-charge ratios (m/q for lattice ions vs Cooper pairs)
+// Cooper pair: 2 × 9.11e-31 kg / 2×1.6e-19 C = 2.85e-12 kg/C
+const m_q_cooper = (2 * 9.11e-31) / (2 * 1.6e-19);
+// YBCO dominant lattice ion: Cu-63: 63×1.66e-27 / 1.6e-19 = ~6.54e-7 kg/C
+const m_q_cu63 = (63 * 1.66e-27) / (1.6e-19);
+// Li-Torr amplification ratio
+const LiTorr_ratio = m_q_cu63 / m_q_cooper;  // ~2.3e5
+
+// Materials database
+const MATERIALS = {
+  REBCO: { name: 'RE-Ba-Cu-O', Tc: 93, type: 2, rho_mass: 6300, jc_max: 1e8, m_q_ratio: m_q_cu63, spin_I: 1.5, gyromag: 11.285e6 },
+  YBCO:  { name: 'YBa₂Cu₃O₇', Tc: 92, type: 2, rho_mass: 6350, jc_max: 1e7, m_q_ratio: m_q_cu63, spin_I: 1.5, gyromag: 11.285e6 },
+  Nb:    { name: 'Niobium',    Tc: 9.2, type: 1, rho_mass: 8570, jc_max: 3e8, m_q_ratio: (93*1.66e-27)/(1.6e-19), spin_I: 4.5, gyromag: 6.57e6 },
+  Pb:    { name: 'Lead',       Tc: 7.2, type: 1, rho_mass: 11340, jc_max: 5e7, m_q_ratio: (207*1.66e-27)/(1.6e-19), spin_I: 0.5, gyromag: 5.55e6 },
+};
+
+let currentMaterial = 'REBCO';
+let currentMode = 'static';
+let currentView = 'field';
+let simState = {};
+let animFrame;
+
+// Canvas
+const canvas = document.getElementById('simCanvas');
+const ctx = canvas.getContext('2d');
+
+function resize() {
+  canvas.width = canvas.offsetWidth;
+  canvas.height = canvas.offsetHeight;
+  draw();
+}
+
+window.addEventListener('resize', resize);
+setTimeout(resize, 100);
+
+// ─────────────────────────────────────────────
+// SLIDER VALUE FORMATTERS
+// ─────────────────────────────────────────────
+function formatSci(n, decimals=2) {
+  if (n === 0) return '0';
+  const exp = Math.floor(Math.log10(Math.abs(n)));
+  const coeff = n / Math.pow(10, exp);
+  return coeff.toFixed(decimals) + '×10' + superscript(exp);
+}
+
+function superscript(n) {
+  const sup = ['⁰','¹','²','³','⁴','⁵','⁶','⁷','⁸','⁹'];
+  const neg = n < 0;
+  const str = Math.abs(n).toString().split('').map(d=>sup[parseInt(d)]).join('');
+  return (neg ? '⁻' : '') + str;
+}
+
+// ─────────────────────────────────────────────
+// CORE PHYSICS ENGINE
+// ─────────────────────────────────────────────
+function computePhysics() {
+  const mat = MATERIALS[currentMaterial];
+  const R = parseFloat(document.getElementById('sl-radius').value);
+  const Jc = parseFloat(document.getElementById('sl-jc').value) * 1e4; // convert A/cm² to A/m²
+  const T = parseFloat(document.getElementById('sl-temp').value);
+  const B0 = parseFloat(document.getElementById('sl-b0').value);
+  const freq = parseFloat(document.getElementById('sl-freq').value);
+  const alpha = parseFloat(document.getElementById('sl-alpha').value);  // coherence fraction
+  const Vkv = parseFloat(document.getElementById('sl-volt').value);
+  const zeta = parseFloat(document.getElementById('sl-spin').value);   // nuclear spin alignment
+
+  const omega = (freq / 60) * 2 * Math.PI;  // rad/s
+
+  // ── Is material superconducting? ──
+  const isSuperconducting = T < mat.Tc;
+
+  // ── Mass current density (J_mass) ──
+  // J_mass = alpha × Jc × (m_ion/q_ion)
+  // In normal operation: coherent fraction alpha of ions carry mass current
+  let J_mass = 0;
+  if (isSuperconducting) {
+    J_mass = alpha * Jc * mat.m_q_ratio;  // kg/m²s
+  }
+
+  // ── Gravitomagnetic Field (B_g) — static contribution ──
+  // B_g = mu_g × J_mass × R (approximate for ring geometry, like Biot-Savart analog)
+  let B_g_static = mu_g * J_mass * R;
+
+  // ── Rotation enhancement ──
+  // Rotating adds angular momentum coupling; enhancement ~ omega/omega_c where omega_c is
+  // a characteristic lattice frequency. We model this as linear with capping.
+  const omega_lattice = 1e12; // typical phonon frequency scale rad/s
+  let rotation_factor = 1;
+  if (currentMode === 'rotating' || currentMode === 'pulsed') {
+    rotation_factor = 1 + (omega / omega_lattice) * 1e6 * alpha;
+    // Podkletnov observed effects above ~1000 RPM, roughly consistent
+  }
+
+  const B_g = B_g_static * rotation_factor;
+
+  // ── Gravitoelectric Field (E_g) — pulsed mode ──
+  // E_g = -∂A_g/∂t ≈ B_g × c (dimensional, order of magnitude estimate)
+  // For a pulse: E_g ~ B_g × (c / pulse_width) but here we scale with voltage
+  let E_g = 0;
+  if (currentMode === 'pulsed' && Vkv > 0) {
+    // Podkletnov 700kV through YBCO disc
+    // We model: E_g proportional to discharge voltage × B_g × a coherence term
+    const V = Vkv * 1000; // volts
+    E_g = B_g * V * alpha * 0.01; // empirical scaling
+  }
+
+  // ── POAMS torsion contribution ──
+  // F_dyn = g L1 L2 / (4π r²)
+  // For nucleus with spin I in field B0: L = ℏ × I × zeta (effective aligned angular momentum)
+  const L_nucleus = hbar * mat.spin_I * zeta;
+  const r_test = R; // test at ring radius
+  const F_torsion_per_nucleon = G * L_nucleus * L_nucleus / (4 * Math.PI * r_test * r_test);
+  // Scale to 1 gram test mass (typical balance)
+  const N_nuclei_per_gram = 6.022e23 / 63e-3; // moles per gram for Cu-63
+  const F_torsion = F_torsion_per_nucleon * N_nuclei_per_gram * 1e-3; // Newtons on 1g
+
+  // ── Nuclear spin Boltzmann alignment factor ──
+  // P(aligned) ≈ exp(-ΔE/kT) where ΔE = ℏγB₀ (nuclear Zeeman splitting)
+  const gamma_n = mat.gyromag; // rad/s/T
+  const delta_E = hbar * gamma_n * B0; // Joules
+  const boltzmann_factor = Math.min(1, delta_E / (k_B * T));
+  // More precisely: tanh(ΔE/2kT) for spin-1/2 analog
+  const spin_align_frac = Math.abs(Math.tanh(delta_E / (2 * k_B * T)));
+
+  // ── Effective weight reduction ──
+  // For a 1 kg mass at height h=0.1m above the ring
+  // F_grav_mod = m × (E_g + omega × B_g) — gravitoelectric force + magnetic analog
+  const h = 0.1; // 0.1m above disc
+  const g_earth = 9.81;
+  // Gravitational acceleration from our device
+  let a_device = (E_g + omega * B_g) * 1; // on 1kg mass
+  const weight_reduction_pct = Math.min(99, (Math.abs(a_device) / g_earth) * 100);
+
+  // ── Amplification factor vs standard GR frame-dragging ──
+  // Standard GR Lense-Thirring for this ring: Ω_LT ≈ 2GJ/c²r³
+  // J = moment of inertia × omega for the ring mass
+  const ring_mass = mat.rho_mass * Math.PI * R * 0.01 * 0.01; // thin ring 1cm × 1cm cross-section
+  const I_ring = ring_mass * R * R;
+  const J_angular = I_ring * omega;
+  const B_g_GR = (2 * G * J_angular) / (c * c * R * R * R);
+  const amplif = B_g > 0 && B_g_GR > 0 ? B_g / B_g_GR : 0;
+
+  return {
+    isSuperconducting,
+    J_mass, B_g, E_g, F_torsion,
+    boltzmann_factor, spin_align_frac,
+    weight_reduction_pct,
+    amplif,
+    omega, alpha, T, mat, R, B0, Jc, Vkv,
+    rotation_factor,
+    B_g_static
+  };
+}
+
+// ─────────────────────────────────────────────
+// UPDATE DISPLAY
+// ─────────────────────────────────────────────
+function updateSim() {
+  // Update slider display values
+  document.getElementById('val-radius').innerHTML = parseFloat(document.getElementById('sl-radius').value).toFixed(2) + '<span class="param-unit">m</span>';
+  document.getElementById('val-jc').innerHTML = parseInt(document.getElementById('sl-jc').value).toLocaleString() + '<span class="param-unit">A/cm²</span>';
+  document.getElementById('val-temp').innerHTML = parseInt(document.getElementById('sl-temp').value) + '<span class="param-unit">K</span>';
+  document.getElementById('val-b0').innerHTML = parseFloat(document.getElementById('sl-b0').value).toFixed(1) + '<span class="param-unit">T</span>';
+  document.getElementById('val-freq').innerHTML = parseInt(document.getElementById('sl-freq').value).toLocaleString() + '<span class="param-unit">RPM</span>';
+  document.getElementById('val-alpha').innerHTML = parseFloat(document.getElementById('sl-alpha').value).toFixed(3) + '<span class="param-unit">frac</span>';
+  document.getElementById('val-volt').innerHTML = parseInt(document.getElementById('sl-volt').value) + '<span class="param-unit">kV</span>';
+  document.getElementById('val-spin').innerHTML = parseFloat(document.getElementById('sl-spin').value).toFixed(3) + '<span class="param-unit">frac</span>';
+
+  // Update slider fill via CSS custom property
+  document.querySelectorAll('input[type=range]').forEach(sl => {
+    const pct = ((sl.value - sl.min) / (sl.max - sl.min)) * 100;
+    sl.style.setProperty('--pct', pct + '%');
+  });
+
+  const s = computePhysics();
+  simState = s;
+
+  // Output metrics
+  setMetric('out-jmass', formatSci(s.J_mass) + ' kg/m²s', 'cool', s.J_mass, 1e4, 1e8, 'bar-jmass');
+  setMetric('out-bg', formatSci(s.B_g) + ' T', 'cool', s.B_g, 1e-25, 1e-15, 'bar-bg');
+  setMetric('out-eg', formatSci(s.E_g) + ' m/s²', 'hot', s.E_g, 1e-20, 1e-5, 'bar-eg');
+  setMetric('out-torsion', formatSci(s.F_torsion) + ' N', null, s.F_torsion, 1e-40, 1e-20, 'bar-torsion');
+  setMetric('out-weightred', s.weight_reduction_pct.toFixed(6) + ' %', s.weight_reduction_pct > 0.1 ? 'warn' : null, s.weight_reduction_pct, 0, 5, 'bar-wr');
+  setMetric('out-amplif', s.amplif > 0 ? '×' + formatSci(s.amplif) : '—', s.amplif > 1e10 ? 'warn' : 'cool');
+
+  // Boltzmann
+  const b = s.spin_align_frac;
+  document.getElementById('out-boltz').textContent = b.toExponential(3);
+  document.getElementById('bar-boltz').style.width = Math.min(100, b * 100 * 1000) + '%';
+
+  // Detection thresholds
+  const squidDetect = s.B_g > 1e-15;
+  const atomDetect = s.weight_reduction_pct > 1e-10;
+  const balanceDetect = s.weight_reduction_pct > 0.01;
+
+  setDot('dot-squid', squidDetect);
+  setDot('dot-atom', atomDetect);
+  setDot('dot-balance', balanceDetect);
+
+  // Verdict
+  let verdict = '';
+  if (!s.isSuperconducting) {
+    verdict = `⚠ MATERIAL NOT SUPERCONDUCTING at ${s.T}K. ${s.mat.name} critical temperature is ${s.mat.Tc}K. Gravitomagnetic effect zeroed. Lower temperature or choose different material.`;
+  } else if (s.weight_reduction_pct < 1e-12) {
+    verdict = `Current parameters produce B_g = ${formatSci(s.B_g)} T — below SQUID threshold. The 37-order gap is dominant here. Increase coherence factor (α), field (B₀), or try pulsed mode with high voltage.`;
+  } else if (s.weight_reduction_pct < 1e-6) {
+    verdict = `B_g = ${formatSci(s.B_g)} T — approaching SQUID sensitivity. Atom interferometer could potentially detect this signal. Not yet measurable by balance. This is the Tajmar regime.`;
+  } else if (s.weight_reduction_pct < 0.01) {
+    verdict = `Entering detectable regime. B_g = ${formatSci(s.B_g)} T. Effect still below Podkletnov's 0.3%–2.1% range but above atom interferometer threshold. This is Li-Torr's predicted range with ideal coherence.`;
+  } else if (s.weight_reduction_pct < 2.0) {
+    verdict = `⚡ SIGNIFICANT EFFECT — ${s.weight_reduction_pct.toFixed(4)}% weight reduction. This is the Podkletnov experimental regime (0.3%–2.1%). Balance detectable. These parameters have not been achieved and confirmed in public research.`;
+  } else {
+    verdict = `🔴 EXTREME REGIME — ${s.weight_reduction_pct.toFixed(2)}% weight reduction. Beyond anything publicly demonstrated. Parameters here likely exceed material limits or require assumptions about α that have not been validated. This is the theoretical frontier.`;
+  }
+  document.getElementById('verdict-text').textContent = verdict;
+
+  draw();
+}
+
+function setMetric(id, text, cls, val, min, max, barId) {
+  const el = document.getElementById(id);
+  el.textContent = text;
+  el.className = 'metric-val' + (cls ? ' ' + cls : '');
+  if (barId && val != null) {
+    const pct = max > min ? Math.min(100, Math.max(0, (Math.log10(Math.max(val, 1e-100)) - Math.log10(min)) / (Math.log10(max) - Math.log10(min)) * 100)) : 0;
+    document.getElementById(barId).style.width = pct + '%';
+  }
+}
+
+function setDot(id, active) {
+  const dot = document.getElementById(id);
+  dot.style.background = active ? '#39ff14' : '#1a3050';
+  dot.style.boxShadow = active ? '0 0 8px #39ff1488' : 'none';
+}
+
+// ─────────────────────────────────────────────
+// CANVAS DRAWING
+// ─────────────────────────────────────────────
+let t = 0;
+
+function draw() {
+  if (!canvas.width) return;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  if (currentView === 'field') drawFieldLines();
+  else if (currentView === 'force') drawForceMap();
+  else if (currentView === 'section') drawCrossSection();
+
+  t += 0.02;
+  if (currentMode !== 'static') {
+    animFrame = requestAnimationFrame(draw);
+  }
+}
+
+function drawFieldLines() {
+  const W = canvas.width, H = canvas.height;
+  const cx = W / 2, cy = H / 2;
+  const s = simState;
+  if (!s.B_g) { drawIdle(); return; }
+
+  const R_px = Math.min(W, H) * 0.20;
+  const intensity = Math.min(1, Math.log10(Math.max(s.B_g, 1e-30) + 1e-30) / (-15) + 1);
+
+  // Background grid
+  ctx.strokeStyle = 'rgba(0,50,80,0.12)';
+  ctx.lineWidth = 0.5;
+  for (let x = 0; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  for (let y = 0; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+  // Outer glow
+  if (s.isSuperconducting && s.B_g > 0) {
+    const grd = ctx.createRadialGradient(cx, cy, R_px * 0.5, cx, cy, R_px * 3);
+    const alpha_glow = Math.min(0.4, intensity * 0.6);
+    grd.addColorStop(0, `rgba(0,200,255,${alpha_glow})`);
+    grd.addColorStop(0.4, `rgba(0,100,200,${alpha_glow * 0.3})`);
+    grd.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = grd;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  // Draw superconducting ring
+  const ringY = cy + R_px * 0.1;
+  const ringRx = R_px, ringRy = R_px * 0.18;
+
+  ctx.save();
+  ctx.translate(cx, ringY);
+  // Ring body
+  ctx.beginPath();
+  ctx.ellipse(0, 0, ringRx, ringRy, 0, 0, 2 * Math.PI);
+  const ringGrd = ctx.createLinearGradient(-ringRx, -ringRy, ringRx, ringRy);
+  if (s.isSuperconducting) {
+    ringGrd.addColorStop(0, '#001828');
+    ringGrd.addColorStop(0.5, '#003050');
+    ringGrd.addColorStop(1, '#001828');
+  } else {
+    ringGrd.addColorStop(0, '#1a1008');
+    ringGrd.addColorStop(1, '#201410');
+  }
+  ctx.fillStyle = ringGrd;
+  ctx.fill();
+  ctx.strokeStyle = s.isSuperconducting ? '#00c8ff' : '#604020';
+  ctx.lineWidth = 2;
+  ctx.stroke();
+
+  // Glow on ring
+  if (s.isSuperconducting) {
+    ctx.shadowColor = '#00c8ff';
+    ctx.shadowBlur = 15 + intensity * 20;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+  ctx.restore();
+
+  // Rotation indicator
+  if (currentMode !== 'static' && s.isSuperconducting) {
+    ctx.save();
+    ctx.translate(cx, ringY);
+    for (let i = 0; i < 8; i++) {
+      const angle = (i / 8) * Math.PI * 2 + t;
+      const rx = Math.cos(angle) * ringRx;
+      const ry = Math.sin(angle) * ringRy;
+      ctx.beginPath();
+      ctx.arc(rx, ry, 3, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(0,200,255,${0.3 + 0.5 * Math.abs(Math.sin(angle + t))})`;
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // Field lines (gravitomagnetic, axial)
+  if (s.isSuperconducting && s.B_g > 0) {
+    const numLines = 12;
+    const lineAlpha = Math.min(0.9, 0.2 + intensity * 0.8);
+
+    for (let li = 0; li < numLines; li++) {
+      const xOffset = (li - numLines / 2 + 0.5) * (ringRx * 2 / numLines);
+      // Vertical field lines above and below disc (gravitomagnetic solenoid effect)
+      const fieldStrength = Math.max(0, 1 - Math.abs(xOffset / ringRx));
+      if (fieldStrength < 0.05) continue;
+
+      const lAlpha = lineAlpha * fieldStrength;
+      ctx.strokeStyle = `rgba(0,200,255,${lAlpha})`;
+      ctx.lineWidth = 1 + fieldStrength;
+
+      // Animate flow for non-static
+      const flowOffset = currentMode !== 'static' ? (t * 30) % 40 : 0;
+
+      // Above ring — upward field
+      ctx.beginPath();
+      ctx.moveTo(cx + xOffset, ringY - ringRy);
+      ctx.lineTo(cx + xOffset, ringY - ringRy - H * 0.38);
+      ctx.stroke();
+
+      // Below ring — downward (return path)
+      ctx.strokeStyle = `rgba(0,100,200,${lAlpha * 0.5})`;
+      ctx.beginPath();
+      ctx.moveTo(cx + xOffset, ringY + ringRy);
+      ctx.lineTo(cx + xOffset, ringY + ringRy + H * 0.25);
+      ctx.stroke();
+
+      // Animated flow arrows
+      if (currentMode !== 'static') {
+        for (let fy = 0; fy < H * 0.35; fy += 40) {
+          const fy_anim = (fy + flowOffset) % (H * 0.38);
+          const ay = ringY - ringRy - fy_anim;
+          if (ay < 20) continue;
+          ctx.save();
+          ctx.translate(cx + xOffset, ay);
+          ctx.fillStyle = `rgba(0,220,255,${lAlpha * 0.8})`;
+          ctx.beginPath();
+          ctx.moveTo(0, -4); ctx.lineTo(-3, 2); ctx.lineTo(3, 2);
+          ctx.closePath(); ctx.fill();
+          ctx.restore();
+        }
+      }
+    }
+
+    // Closed field lines looping around outside (return path)
+    ctx.strokeStyle = `rgba(0,50,120,${lineAlpha * 0.3})`;
+    ctx.lineWidth = 1;
+    for (let li = 0; li < 4; li++) {
+      const loopR = R_px * (1.5 + li * 0.5);
+      ctx.beginPath();
+      ctx.ellipse(cx, ringY, loopR, loopR * 1.5, 0, 0, 2 * Math.PI);
+      ctx.stroke();
+    }
+  }
+
+  // Force indicator on test mass
+  const testY = ringY - R_px * 1.4;
+  const forceScale = Math.min(30, s.weight_reduction_pct * 200);
+
+  // Test mass
+  ctx.fillStyle = '#203040';
+  ctx.strokeStyle = '#406080';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.rect(cx - 15, testY - 10, 30, 20);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#508090';
+  ctx.font = '9px Share Tech Mono';
+  ctx.textAlign = 'center';
+  ctx.fillText('1 kg', cx, testY + 3);
+
+  // Force arrow (upward = anti-grav)
+  if (forceScale > 0.5) {
+    ctx.strokeStyle = '#39ff14';
+    ctx.lineWidth = 2;
+    ctx.shadowColor = '#39ff14';
+    ctx.shadowBlur = 10;
+    ctx.beginPath();
+    ctx.moveTo(cx, testY - 10);
+    ctx.lineTo(cx, testY - 10 - forceScale);
+    ctx.stroke();
+    ctx.fillStyle = '#39ff14';
+    ctx.beginPath();
+    ctx.moveTo(cx, testY - 10 - forceScale - 6);
+    ctx.lineTo(cx - 5, testY - 10 - forceScale + 2);
+    ctx.lineTo(cx + 5, testY - 10 - forceScale + 2);
+    ctx.closePath(); ctx.fill();
+    ctx.shadowBlur = 0;
+  }
+
+  // Labels
+  ctx.fillStyle = '#2a5a7a';
+  ctx.font = '9px Share Tech Mono';
+  ctx.textAlign = 'left';
+  ctx.fillText('B_g = ' + formatSci(s.B_g) + ' T', 10, H - 40);
+  ctx.fillText('μ_g = 9.33×10⁻²⁷ m/kg', 10, H - 26);
+  ctx.fillText('Mode: ' + currentMode.toUpperCase() + ' | Mat: ' + s.mat.name, 10, H - 12);
+
+  // Temperature indicator
+  const tempColor = s.isSuperconducting ? '#00c8ff' : '#ff6b35';
+  ctx.fillStyle = tempColor;
+  ctx.textAlign = 'right';
+  ctx.fillText(s.T + ' K — ' + (s.isSuperconducting ? 'SUPERCONDUCTING' : 'NORMAL STATE'), W - 10, H - 12);
+}
+
+function drawForceMap() {
+  const W = canvas.width, H = canvas.height;
+  const cx = W / 2, cy = H / 2;
+  const s = simState;
+  if (!s.B_g) { drawIdle(); return; }
+
+  const R_px = Math.min(W, H) * 0.20;
+
+  // Grid background
+  ctx.fillStyle = '#020508';
+  ctx.fillRect(0, 0, W, H);
+
+  // Force heatmap above the disc
+  const cellSize = 8;
+  for (let px = 0; px < W; px += cellSize) {
+    for (let py = 0; py < H * 0.6; py += cellSize) {
+      const dx = (px + cellSize/2 - cx) / R_px;
+      const dy = (cy - py - cellSize/2) / R_px;
+      const r = Math.sqrt(dx*dx + dy*dy);
+      const h_above = (cy - py) / R_px;
+      if (h_above < 0.1) continue;
+
+      // Force falls off with 1/r³ like dipole field
+      const field_strength = s.B_g * Math.exp(-r * r * 0.5) / (1 + h_above * h_above);
+      const norm = Math.min(1, field_strength / (s.B_g * 0.5));
+      if (norm < 0.001) continue;
+
+      // Color: blue (weak) → cyan → green (strong)
+      const r_col = Math.round(0 * norm);
+      const g_col = Math.round(100 + 155 * norm);
+      const b_col = Math.round(255 * (1 - norm * 0.5));
+      ctx.fillStyle = `rgba(${r_col},${g_col},${b_col},${Math.min(0.7, norm * 0.8)})`;
+      ctx.fillRect(px, py, cellSize, cellSize);
+    }
+  }
+
+  // Ring
+  ctx.save();
+  ctx.translate(cx, cy + R_px * 0.1);
+  ctx.strokeStyle = '#00c8ff';
+  ctx.lineWidth = 3;
+  ctx.shadowColor = '#00c8ff';
+  ctx.shadowBlur = 20;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, R_px, R_px * 0.18, 0, 0, 2 * Math.PI);
+  ctx.stroke();
+  ctx.shadowBlur = 0;
+  ctx.restore();
+
+  // Scale legend
+  ctx.fillStyle = 'rgba(0,0,0,0.7)';
+  ctx.fillRect(W - 120, H - 60, 110, 50);
+  ctx.strokeStyle = '#1a3050'; ctx.lineWidth = 1;
+  ctx.strokeRect(W - 120, H - 60, 110, 50);
+  const grad = ctx.createLinearGradient(W - 110, 0, W - 20, 0);
+  grad.addColorStop(0, 'rgba(0,100,255,0.8)');
+  grad.addColorStop(1, 'rgba(0,255,120,0.8)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(W - 110, H - 45, 90, 12);
+  ctx.fillStyle = '#4a7090'; ctx.font = '8px Share Tech Mono'; ctx.textAlign = 'left';
+  ctx.fillText('LOW', W - 110, H - 14);
+  ctx.textAlign = 'right';
+  ctx.fillText('HIGH', W - 10, H - 14);
+  ctx.fillStyle = '#2a5a7a'; ctx.textAlign = 'center';
+  ctx.fillText('FORCE INTENSITY MAP', W - 65, H - 52);
+}
+
+function drawCrossSection() {
+  const W = canvas.width, H = canvas.height;
+  const cx = W / 2, cy = H / 2;
+  const s = simState;
+
+  ctx.fillStyle = '#020508';
+  ctx.fillRect(0, 0, W, H);
+
+  // Grid
+  ctx.strokeStyle = 'rgba(0,40,70,0.3)';
+  ctx.lineWidth = 0.5;
+  for (let x = 0; x < W; x += 50) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  for (let y = 0; y < H; y += 50) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+
+  // Center axis
+  ctx.strokeStyle = 'rgba(0,100,150,0.3)';
+  ctx.lineWidth = 1;
+  ctx.setLineDash([5, 5]);
+  ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, H); ctx.stroke();
+  ctx.setLineDash([]);
+
+  const R_px = Math.min(W, H) * 0.20;
+  const discY = cy;
+
+  // YBCO disc cross-section (two halves shown)
+  ctx.fillStyle = s.isSuperconducting ? '#001830' : '#1a0e08';
+  ctx.strokeStyle = s.isSuperconducting ? '#00c8ff' : '#604020';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.rect(cx - R_px, discY - 8, R_px * 2, 16);
+  ctx.fill(); ctx.stroke();
+
+  if (s.isSuperconducting) {
+    ctx.shadowColor = '#00c8ff';
+    ctx.shadowBlur = 15;
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+
+  // Field intensity plot along vertical axis
+  const plotX = cx + R_px + 20;
+  ctx.strokeStyle = '#00c8ff'; ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  let firstPoint = true;
+  for (let py = 20; py < H - 20; py += 2) {
+    const h = (discY - py) / R_px;
+    let field;
+    if (Math.abs(h) < 0.2) {
+      field = 0;
+    } else if (h > 0) {
+      field = s.B_g * Math.exp(-Math.abs(h) * 0.8);
+    } else {
+      field = -s.B_g * 0.5 * Math.exp(-Math.abs(h) * 0.8);
+    }
+    const plotXpos = plotX + field / (s.B_g + 1e-100) * 60;
+    if (firstPoint) { ctx.moveTo(plotXpos, py); firstPoint = false; }
+    else ctx.lineTo(plotXpos, py);
+  }
+  ctx.stroke();
+
+  // Axis for plot
+  ctx.strokeStyle = '#1a3050'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(plotX, 20); ctx.lineTo(plotX, H - 20); ctx.stroke();
+  ctx.fillStyle = '#2a5a7a'; ctx.font = '8px Share Tech Mono'; ctx.textAlign = 'left';
+  ctx.fillText('B_g profile', plotX + 5, 18);
+  ctx.fillText('(axial)', plotX + 5, 28);
+
+  // Material layer labels
+  ctx.fillStyle = s.isSuperconducting ? '#00c8ff' : '#604020';
+  ctx.font = '9px Share Tech Mono'; ctx.textAlign = 'center';
+  ctx.fillText(s.mat.name + (s.isSuperconducting ? ' [SUPERCONDUCTING]' : ' [NORMAL]'), cx, discY + 24);
+
+  // Boltzmann spin alignment visualization
+  const spinBarX = 20;
+  const spinBarH = H * 0.5;
+  const spinBarY = cy - spinBarH / 2;
+  ctx.fillStyle = '#030810';
+  ctx.strokeStyle = '#1a3050'; ctx.lineWidth = 1;
+  ctx.strokeRect(spinBarX, spinBarY, 30, spinBarH);
+  const fillH = spinBarH * s.spin_align_frac;
+  const fillGrd = ctx.createLinearGradient(0, spinBarY + spinBarH - fillH, 0, spinBarY + spinBarH);
+  fillGrd.addColorStop(0, '#39ff14');
+  fillGrd.addColorStop(1, '#0a3010');
+  ctx.fillStyle = fillGrd;
+  ctx.fillRect(spinBarX + 1, spinBarY + spinBarH - fillH, 28, fillH);
+  ctx.fillStyle = '#2a5a7a'; ctx.font = '8px Share Tech Mono'; ctx.textAlign = 'center';
+  ctx.fillText('SPIN', spinBarX + 15, spinBarY - 14);
+  ctx.fillText('ALIGN', spinBarX + 15, spinBarY - 4);
+  ctx.fillStyle = '#39ff14';
+  ctx.fillText((s.spin_align_frac * 100).toExponential(1) + '%', spinBarX + 15, spinBarY + spinBarH + 12);
+
+  // Title
+  ctx.fillStyle = '#2a5a7a'; ctx.font = '9px Share Tech Mono'; ctx.textAlign = 'center';
+  ctx.fillText('CROSS-SECTION VIEW — FIELD PROFILE + NUCLEAR SPIN STATE', cx, H - 8);
+}
+
+function drawIdle() {
+  const W = canvas.width, H = canvas.height;
+  ctx.fillStyle = '#020508';
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#1a3050';
+  ctx.font = '12px Share Tech Mono';
+  ctx.textAlign = 'center';
+  ctx.fillText('ADJUST PARAMETERS TO INITIALIZE SIMULATION', W/2, H/2);
+}
+
+// ─────────────────────────────────────────────
+// CONTROLS
+// ─────────────────────────────────────────────
+function setMaterial(mat) {
+  currentMaterial = mat;
+  document.querySelectorAll('.mat-btn').forEach(b => b.classList.remove('active'));
+  event.target.closest('.mat-btn').classList.add('active');
+  updateSim();
+}
+
+function setMode(mode) {
+  currentMode = mode;
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+  event.target.closest('.mode-btn').classList.add('active');
+  if (animFrame) cancelAnimationFrame(animFrame);
+  t = 0;
+  updateSim();
+  if (mode !== 'static') draw();
+}
+
+function setView(view) {
+  currentView = view;
+  document.querySelectorAll('.view-btn').forEach(b => b.classList.remove('active'));
+  event.target.closest('.view-btn').classList.add('active');
+  draw();
+}
+
+function resetAll() {
+  document.getElementById('sl-radius').value = 0.15;
+  document.getElementById('sl-jc').value = 15000;
+  document.getElementById('sl-temp').value = 77;
+  document.getElementById('sl-b0').value = 1.0;
+  document.getElementById('sl-freq').value = 5000;
+  document.getElementById('sl-alpha').value = 0.05;
+  document.getElementById('sl-volt').value = 0;
+  document.getElementById('sl-spin').value = 0.02;
+  updateSim();
+}
+
+// Init
+window.addEventListener('load', () => {
+  resize();
+  updateSim();
+});
+</script>
+</body>
+</html>
